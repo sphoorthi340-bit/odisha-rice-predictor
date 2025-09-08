@@ -1,0 +1,13 @@
+year,district,season,rain_mm,temp_c,soil_pH,nitrogen,yield_t_ha
+2018,Cuttack,Kharif,950,28,6.5,120,3.5
+2019,Cuttack,Kharif,1100,29,6.2,110,4.0
+2020,Cuttack,Kharif,800,30,5.8,90,2.8
+2021,Cuttack,Kharif,1000,29,6.4,130,3.9
+2018,Puri,Kharif,870,28,6.3,100,3.2
+2019,Puri,Kharif,1050,29,6.1,115,3.8
+2020,Puri,Kharif,780,30,5.7,85,2.6
+2021,Puri,Kharif,960,29,6.2,125,3.7
+2018,Balasore,Kharif,920,27,6.6,130,3.6
+2019,Balasore,Kharif,1080,28,6.4,120,4.1
+2020,Balasore,Kharif,810,30,6.0,95,2.9
+2021,Balasore,Kharif,990,29,6.3,125,3.8
