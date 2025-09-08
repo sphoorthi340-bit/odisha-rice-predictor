@@ -1,6 +1,6 @@
 {
   "name": "Odisha AI Crop Yield Predictor",
-  "short_name": "SmartCrop AI",
+  "short_name": "RiceAI",
   "start_url": ".",
   "display": "standalone",
   "theme_color": "#4CAF50",
