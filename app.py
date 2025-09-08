@@ -4,44 +4,34 @@ import pandas as pd
 import joblib
 import os
 import altair as alt
-from io import BytesIO
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-import streamlit as st
 import json
 
-with open("manifest.json") as f:
-    manifest = json.load(f)
-
-st.markdown(
-    f"""
-    <link rel="manifest" href="data:application/json,{json.dumps(manifest)}">
-    <style>
-        body {{
-            background-color: {manifest['theme_color']};
-        }}
-    </style>
-    """,
-    unsafe_allow_html=True
-)
-
+# ============================
+# PWA Manifest (Optional)
+# ============================
+if os.path.exists("manifest.json"):
+    with open("manifest.json") as f:
+        manifest = json.load(f)
+    st.markdown(
+        f"""
+        <link rel="manifest" href="data:application/json,{json.dumps(manifest)}">
+        <style>
+            body {{
+                background-color: {manifest.get('theme_color','#FFFFFF')};
+            }}
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
 
 # ============================
-# CONFIG
+# PAGE CONFIG
 # ============================
-st.set_page_config(page_title="🌾 AI Crop Yield Predictor", layout="centered")
+st.set_page_config(page_title="🌾 AI Crop Yield Predictor", layout="wide")
 
 MODEL_PATH = "models/yield_model.pkl"
 ENCODER_PATH = "models/encoders.joblib"
 HIST_PATH = "odisha_rice.csv"
-
-# Register Odia font for PDF
-try:
-    pdfmetrics.registerFont(TTFont("NotoSansOriya", "fonts/NotoSansOriya-Regular.ttf"))
-except:
-    pass
 
 # ============================
 # LOGIN PAGE
@@ -91,33 +81,50 @@ if os.path.exists(HIST_PATH):
         pass
 
 # ============================
-# MAIN APP TABS
+# MAIN APP
 # ============================
 st.title("🌾 AI-powered Crop Yield Predictor")
 tabs = st.tabs(["🌱 Input Data", "📊 Results", "🗂 My Dashboard"])
 
 # ========== INPUT TAB ==========
 with tabs[0]:
-    st.header("🌱 Enter Crop & Soil Details")
+    st.header("🌱 Enter Crop & Soil Details / କ୍ଷେତ୍ର ତଥ୍ୟ")
 
+    # Mobile-friendly columns
+    col1, col2 = st.columns([2, 1])
+
+    # Pre-filled demo scenarios
+    demo_scenarios = {
+        "Normal Rainfall": {"rain": historical_defaults["rain_mm"], "temp": historical_defaults["temp_c"],
+                            "ph": historical_defaults["soil_pH"], "nitrogen": historical_defaults["nitrogen"]},
+        "Low Rainfall": {"rain": int(historical_defaults["rain_mm"]*0.6), "temp": historical_defaults["temp_c"]+2,
+                         "ph": historical_defaults["soil_pH"]-0.5, "nitrogen": int(historical_defaults["nitrogen"]*0.8)},
+        "High Rainfall": {"rain": int(historical_defaults["rain_mm"]*1.5), "temp": historical_defaults["temp_c"]-2,
+                          "ph": historical_defaults["soil_pH"]+0.2, "nitrogen": int(historical_defaults["nitrogen"]*1.2)}
+    }
+
+    scenario_choice = col1.selectbox("Choose Demo Scenario / ପ୍ରତ୍ୟାହାର ପରିସ୍ଥିତି", list(demo_scenarios.keys()))
+    scenario_inputs = demo_scenarios[scenario_choice]
+
+    # Input fields
     crops = ["Rice", "Maize", "Wheat"]
-    crop = st.selectbox("Crop / ଫସଲ", crops)
+    crop = col1.selectbox("Crop / ଫସଲ", crops)
 
     districts = df_hist['district'].unique().tolist() if os.path.exists(HIST_PATH) else ["District1"]
-    district = st.selectbox("District / ଜିଲ୍ଲା", districts)
+    district = col1.selectbox("District / ଜିଲ୍ଲା", districts)
 
     seasons = df_hist['season'].unique().tolist() if os.path.exists(HIST_PATH) else ["Kharif", "Rabi"]
-    season = st.selectbox("Season / ଋତୁ", seasons)
+    season = col1.selectbox("Season / ଋତୁ", seasons)
 
     current_year = pd.Timestamp.now().year
-    year = st.number_input("Year", min_value=2000, max_value=2100, value=current_year)
+    year = col1.number_input("Year", min_value=2000, max_value=2100, value=current_year)
 
-    rain = st.number_input("Rainfall (mm) / ବର୍ଷାପାତ", 0, 5000, historical_defaults["rain_mm"])
-    temp = st.number_input("Avg Temp (°C) / ତାପମାତ୍ରା", -10.0, 50.0, historical_defaults["temp_c"])
-    ph = st.number_input("Soil pH / ମାଟି pH", 3.0, 9.0, historical_defaults["soil_pH"])
-    nitrogen = st.number_input("Nitrogen (kg/ha) / ନାଇଟ୍ରୋଜେନ୍", 0.0, 1000.0, historical_defaults["nitrogen"])
+    rain = col1.number_input("Rainfall (mm)", 0, 5000, value=scenario_inputs["rain"])
+    temp = col1.number_input("Avg Temp (°C)", -10.0, 50.0, value=scenario_inputs["temp"])
+    ph = col1.number_input("Soil pH", 3.0, 9.0, value=scenario_inputs["ph"])
+    nitrogen = col1.number_input("Nitrogen (kg/ha)", 0.0, 1000.0, value=scenario_inputs["nitrogen"])
 
-    if st.button("🔍 See Results"):
+    if col1.button("🔍 See Results"):
         # Encode district & season
         try:
             district_enc = encoders['district'].transform([district])[0]
@@ -143,25 +150,40 @@ with tabs[0]:
 
 # ========== RESULTS TAB ==========
 with tabs[1]:
-    st.header("📊 Prediction Results")
+    st.header("📊 Prediction Results / ପ୍ରତିଫଳ")
     if "latest_result" not in st.session_state:
         st.info("Run a prediction first in the Input tab.")
     else:
         r = st.session_state["latest_result"]
-        st.metric(label=f"{r['crop']} Yield ({r['year']})", value=f"{r['pred']:.2f} t/ha 🌾")
 
-        chart_data = pd.DataFrame({
-            "Metric": ["Rainfall", "Temperature", "Soil pH", "Nitrogen"],
-            "Value": [r["rain"], r["temp"], r["ph"], r["nitrogen"]]
-        })
-        color_scale = alt.Scale(domain=["Rainfall","Temperature","Soil pH","Nitrogen"],
-                                range=["#03A9F4","#4CAF50","#FF5722","#FFC107"])
-        bar = alt.Chart(chart_data).mark_bar().encode(
-            x='Metric', y='Value',
-            color=alt.Color('Metric', scale=color_scale),
-            tooltip=['Metric','Value']
-        ).properties(height=300)
-        st.altair_chart(bar, use_container_width=True)
+        # Metric
+        col1, col2 = st.columns([1, 2])
+        col1.metric(label=f"{r['crop']} Yield ({r['year']})", value=f"{r['pred']:.2f} t/ha 🌾")
+
+        # Feature Importance Chart
+        try:
+            features = ["rain_mm", "temp_c", "soil_pH", "nitrogen"]
+            importance = model.feature_importances_
+            df_imp = pd.DataFrame({"Feature": features, "Importance": importance})
+            chart = alt.Chart(df_imp).mark_bar().encode(
+                x='Feature', y='Importance', color='Importance',
+                tooltip=['Feature','Importance']
+            ).properties(height=250)
+            col2.altair_chart(chart, use_container_width=True)
+        except Exception:
+            col2.info("Feature importance not available for this model.")
+
+        # Color-coded recommendations
+        st.subheader("💡 Recommendations / ସୁପାରିଶ")
+        if r["rain"] < 800:
+            st.warning("Rainfall is low → consider irrigation 💧")
+        else:
+            st.success("Rainfall is adequate ✅")
+
+        if r["nitrogen"] < 100:
+            st.warning("Nitrogen is low → apply fertilizer 🌱")
+        else:
+            st.success("Nitrogen is sufficient ✅")
 
         # Summary
         st.subheader("📖 Summary / ସାରାଂଶ")
@@ -177,7 +199,7 @@ with tabs[1]:
 
 # ========== DASHBOARD TAB ==========
 with tabs[2]:
-    st.header("🗂 My Dashboard")
+    st.header("🗂 My Dashboard / ମୋର ଡ୍ୟାଶବୋର୍ଡ")
     if not st.session_state.dashboard:
         st.info("No saved results yet.")
     else:
