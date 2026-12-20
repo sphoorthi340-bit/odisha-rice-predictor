@@ -1,169 +1,77 @@
-# app.py
-import streamlit as st
-import pandas as pd
-import joblib
-import os
-import altair as alt
+"""Rice inference lab. Every result comes from the committed fitted model."""
 from pathlib import Path
+import altair as alt
+import joblib
+import pandas as pd
+import streamlit as st
+from inference import predict
 from train import FEATURES
 
-st.set_page_config(page_title="🌾 Odisha Rice Yield Demonstration", layout="wide")
 ROOT = Path(__file__).resolve().parent
-MODEL_PATH = ROOT / "models/yield_model.pkl"
-ENCODER_PATH = ROOT / "models/encoders.joblib"
-HIST_PATH = ROOT / "odisha_rice.csv"
-
-st.info("Educational rice-yield demonstration using a small example dataset. Predictions are not validated agronomic advice.")
-st.caption("This is a local browser session, not an authenticated farmer account. Saved results last only for this session; no password is needed.")
-if "dashboard" not in st.session_state:
-    st.session_state.dashboard = []
-
-# ============================
-# LOAD MODEL + HISTORICAL DATA
-# ============================
+st.set_page_config(page_title='Odisha Rice · Inference lab', page_icon='🌾', layout='wide')
+st.title('🌾 Compare rice yield examples')
+st.caption('Live application · sample data · real random-forest inference')
+st.info('Educational demonstration: only 12 dataset rows, unverified provenance and no field validation. Results are not agronomic advice.')
 try:
-    model = joblib.load(MODEL_PATH)
-    encoders = joblib.load(ENCODER_PATH)
+    model = joblib.load(ROOT / 'models/yield_model.pkl')
+    encoders = joblib.load(ROOT / 'models/encoders.joblib')
+    data = pd.read_csv(ROOT / 'odisha_rice.csv')
 except Exception:
-    st.error("❌ Model or encoders not found. Run train.py first.")
+    st.error('The bundled inference artifacts could not be loaded. Check the deployment dependencies; do not upload replacement model files.')
     st.stop()
 
-df_hist = pd.DataFrame()
-historical_defaults = {"rain_mm": 1000, "temp_c": 28.0, "soil_pH": 6.5, "nitrogen": 120.0}
-if os.path.exists(HIST_PATH):
-    try:
-        df_hist = pd.read_csv(HIST_PATH)
-        historical_defaults = {
-            "rain_mm": int(df_hist["rain_mm"].mean()),
-            "temp_c": round(df_hist["temp_c"].mean(), 1),
-            "soil_pH": round(df_hist["soil_pH"].mean(), 1),
-            "nitrogen": round(df_hist["nitrogen"].mean(), 1)
-        }
-    except Exception:
-        pass
+if st.button('Reset session'):
+    for key in list(st.session_state):
+        del st.session_state[key]
+    st.rerun()
+st.session_state.setdefault('results', [])
+st.session_state.setdefault('dashboard', [])
 
-# ============================
-# MAIN APP
-# ============================
-st.title("🌾 AI-powered Crop Yield Predictor")
-tabs = st.tabs(["🌱 Input Data", "📊 Results", "🗂 My Dashboard"])
-
-# ========== INPUT TAB ==========
-with tabs[0]:
-    st.header("🌱 Enter Crop & Soil Details / କ୍ଷେତ୍ର ତଥ୍ୟ")
-
-    # Mobile-friendly columns
-    col1, col2 = st.columns([2, 1])
-
-    # Pre-filled demo scenarios
-    demo_scenarios = {
-        "Normal Rainfall": {"rain": historical_defaults["rain_mm"], "temp": historical_defaults["temp_c"],
-                            "ph": historical_defaults["soil_pH"], "nitrogen": historical_defaults["nitrogen"]},
-        "Low Rainfall": {"rain": int(historical_defaults["rain_mm"]*0.6), "temp": historical_defaults["temp_c"]+2,
-                         "ph": historical_defaults["soil_pH"]-0.5, "nitrogen": int(historical_defaults["nitrogen"]*0.8)},
-        "High Rainfall": {"rain": int(historical_defaults["rain_mm"]*1.5), "temp": historical_defaults["temp_c"]-2,
-                          "ph": historical_defaults["soil_pH"]+0.2, "nitrogen": int(historical_defaults["nitrogen"]*1.2)}
-    }
-
-    scenario_choice = col1.selectbox("Choose Demo Scenario / ପ୍ରତ୍ୟାହାର ପରିସ୍ଥିତି", list(demo_scenarios.keys()))
-    scenario_inputs = demo_scenarios[scenario_choice]
-
-    # Input fields
-    crops = ["Rice"]
-    crop = col1.selectbox("Crop / ଫସଲ", crops)
-
-    districts = encoders["district"].classes_.tolist()
-    district = col1.selectbox("District / ଜିଲ୍ଲା", districts)
-
-    seasons = encoders["season"].classes_.tolist()
-    season = col1.selectbox("Season / ଋତୁ", seasons)
-
-    current_year = pd.Timestamp.now().year
-    year = col1.number_input("Year", min_value=2000, max_value=2100, value=current_year)
-
-    rain = col1.number_input("Rainfall (mm)", 0, 5000, value=scenario_inputs["rain"])
-    temp = col1.number_input("Avg Temp (°C)", -10.0, 50.0, value=scenario_inputs["temp"])
-    ph = col1.number_input("Soil pH", 3.0, 9.0, value=scenario_inputs["ph"])
-    nitrogen = col1.number_input("Nitrogen (kg/ha)", 0.0, 1000.0, value=scenario_inputs["nitrogen"])
-
-    if col1.button("🔍 See Results"):
-        # Encode district & season
+left, right = st.columns([1, 1.2])
+with left:
+    preset = st.selectbox('Start from a dataset row', [f"{i + 1}: {r.district}, {r.year}" for i, r in data.iterrows()])
+    row = data.iloc[int(preset.split(':')[0]) - 1]
+    st.caption('Rice · Kharif only. Change rainfall alone to compare two predictions.')
+    district = st.selectbox('District', encoders['district'].classes_.tolist(), index=encoders['district'].classes_.tolist().index(row.district))
+    season = st.selectbox('Season', encoders['season'].classes_.tolist())
+    year = st.number_input('Year', 2000, 2100, int(row.year))
+    rain = st.number_input('Rainfall (mm)', 0, 5000, int(row.rain_mm))
+    temp = st.number_input('Average temperature (°C)', -10.0, 50.0, float(row.temp_c))
+    ph = st.number_input('Soil pH', 3.0, 9.0, float(row.soil_pH))
+    nitrogen = st.number_input('Nitrogen (source unit unverified)', 0.0, 1000.0, float(row.nitrogen))
+    if st.button('Predict yield', type='primary'):
+        values = dict(year=year, district=district, season=season, rain_mm=rain, temp_c=temp, soil_pH=ph, nitrogen=nitrogen)
         try:
-            district_enc = encoders['district'].transform([district])[0]
-            season_enc = encoders['season'].transform([season])[0]
-        except Exception as e:
-            st.error(f"Encoding failed: {e}")
-            st.stop()
-
-        features = pd.DataFrame([[year, district_enc, season_enc, rain, temp, ph, nitrogen]],
-                                columns=FEATURES)
-        try:
-            pred = model.predict(features)[0]
-        except Exception as e:
-            st.error(f"Prediction failed: {e}")
-            st.stop()
-
-        st.session_state["latest_result"] = {
-            "year": year, "crop": crop, "pred": pred,
-            "rain": rain, "temp": temp, "ph": ph, "nitrogen": nitrogen,
-            "district": district, "season": season
-        }
-        st.success("✅ Prediction complete! Check the Results tab.")
-
-# ========== RESULTS TAB ==========
-with tabs[1]:
-    st.header("📊 Prediction Results / ପ୍ରତିଫଳ")
-    if "latest_result" not in st.session_state:
-        st.info("Run a prediction first in the Input tab.")
+            result = {**values, 'yield_t_ha': predict(model, encoders, values)}
+            st.session_state.results = (st.session_state.results + [result])[-2:]
+        except ValueError as error:
+            st.error(str(error))
+with right:
+    st.subheader('Your result')
+    results = st.session_state.results
+    if results:
+        latest = results[-1]
+        st.metric('Rice yield (t/ha)', f"{latest['yield_t_ha']:.3f}")
+        st.warning('This model fits a tiny example dataset. A numerical result does not establish accuracy or suitability for a farm.')
+        if len(results) == 2:
+            delta = results[-1]['yield_t_ha'] - results[0]['yield_t_ha']
+            st.write(f'Change from previous prediction: {delta:+.3f} t/ha')
+            if delta == 0:
+                st.caption('The forest can return the same prediction when both inputs follow the same tree partitions. No change is forced.')
+            st.dataframe(pd.DataFrame(results), hide_index=True)
+        if st.button('Save to dashboard'):
+            st.session_state.dashboard.append(latest.copy())
     else:
-        r = st.session_state["latest_result"]
-
-        # Metric
-        col1, col2 = st.columns([1, 2])
-        col1.metric(label=f"{r['crop']} Yield ({r['year']})", value=f"{r['pred']:.2f} t/ha 🌾")
-
-        # Feature Importance Chart
-        try:
-            features = FEATURES
-            importance = model.feature_importances_
-            df_imp = pd.DataFrame({"Feature": features, "Importance": importance})
-            chart = alt.Chart(df_imp).mark_bar().encode(
-                x='Feature', y='Importance', color='Importance',
-                tooltip=['Feature','Importance']
-            ).properties(height=250)
-            col2.altair_chart(chart, width="stretch")
-        except Exception:
-            col2.info("Feature importance not available for this model.")
-
-        # Color-coded recommendations
-        st.subheader("💡 Example input observations / ସୁପାରିଶ")
-        if r["rain"] < 800:
-            st.warning("Rainfall is below the demo threshold of 800 mm. Local conditions require qualified assessment.")
-        else:
-            st.success("Rainfall is at or above the demo threshold; this does not establish adequacy.")
-
-        if r["nitrogen"] < 100:
-            st.warning("Nitrogen is below the demo threshold of 100 kg/ha. This is not a fertilizer recommendation.")
-        else:
-            st.success("Nitrogen is at or above the demo threshold; this does not establish sufficiency.")
-
-        # Summary
-        st.subheader("📖 Summary / ସାରାଂଶ")
-        summary_en = f"Predicted {r['crop']} yield in {r['year']}: {r['pred']:.2f} t/ha. Rainfall {r['rain']} mm, Temp {r['temp']}°C, pH {r['ph']}, Nitrogen {r['nitrogen']}."
-        summary_od = f"ଅନୁମାନିତ {r['crop']} ଉପଜ {r['year']}ରେ: {r['pred']:.2f} t/ha । ବର୍ଷାପାତ {r['rain']} mm, ତାପମାତ୍ରା {r['temp']}°C, pH {r['ph']}, ନାଇଟ୍ରୋଜେନ୍ {r['nitrogen']} ।"
-        st.write(summary_en)
-        st.write(summary_od)
-
-        # Save to dashboard
-        if st.button("💾 Save to Dashboard"):
-            st.session_state.dashboard.append(r)
-            st.success("Saved to dashboard!")
-
-# ========== DASHBOARD TAB ==========
-with tabs[2]:
-    st.header("🗂 My Dashboard / ମୋର ଡ୍ୟାଶବୋର୍ଡ")
-    if not st.session_state.dashboard:
-        st.info("No saved results yet.")
-    else:
-        df_dash = pd.DataFrame(st.session_state.dashboard)
-        st.dataframe(df_dash)
+        st.write('Choose a row and predict. Then change one input and predict again.')
+    st.subheader('Seven fitted feature importances')
+    importance = pd.DataFrame({'Feature': FEATURES, 'Importance': model.feature_importances_})
+    st.altair_chart(alt.Chart(importance).mark_bar(color='#268454').encode(
+        y=alt.Y('Feature:N', sort=FEATURES), x='Importance:Q', tooltip=['Feature', 'Importance']), width='stretch')
+    st.caption('Global fitted-model importance; not a causal explanation of this prediction.')
+with st.expander('How it works · source, decisions and limits'):
+    st.write('Training: 12 CSV rows → district/season label encoders → seven ordered features → 200-tree random forest. Runtime: validated inputs → saved encoders → saved model → yield. Training is explicit and never runs on page load.')
+    st.write('The fit uses a deterministic 75% split. Year and district encoding do not establish future or geographic generalization. Nitrogen units are not documented in the CSV. Yield units follow its yield_t_ha column.')
+    st.markdown('[Inference contract](https://github.com/sphoorthi340-bit/odisha-rice-predictor/blob/main/inference.py) · [Training](https://github.com/sphoorthi340-bit/odisha-rice-predictor/blob/main/train.py) · [Tests](https://github.com/sphoorthi340-bit/odisha-rice-predictor/tree/main/tests)')
+with st.expander('Session dashboard'):
+    st.caption('Results stay in this Streamlit session. Reset clears them; there is no persistent account.')
+    st.dataframe(pd.DataFrame(st.session_state.dashboard), hide_index=True)
