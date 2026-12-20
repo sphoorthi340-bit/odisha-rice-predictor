@@ -2,6 +2,36 @@
 
 A Streamlit educational prototype with a random forest trained on the 12 rows in `odisha_rice.csv`. The model supports **rice**, three dataset districts and the dataset's Kharif season. It does not model maize or wheat. Dataset provenance and representative field validation have not been established; predictions and threshold messages are not agronomic advice.
 
+![Real model result at desktop width](assets/rice-1440.png)
+
+**Try it:** predict the first CSV row, change rainfall and predict again. The last two results are compared within your session. Reset clears results and saved entries. Nitrogen units are unverified in the source CSV.
+
+## How it works
+
+```mermaid
+flowchart LR
+  CSV[12 example rows] --> Train[Explicit train.py]
+  Train --> Artifacts[Saved encoders and random forest]
+  Inputs[Validated seven-feature input] --> Encode[Saved category encoding]
+  Encode --> Inference[Saved model inference]
+  Artifacts --> Inference
+  Inference --> Session[Yield and session comparison]
+```
+
+| Component | Technology / job | Decision and source |
+|---|---|---|
+| UI | Streamlit and Altair | Session state keeps comparisons isolated; `app.py` |
+| Contract | pandas validation | Fixed feature ordering and fitted categories; `inference.py` |
+| Model | scikit-learn random forest | Reuse trusted artifacts; training never occurs at startup; `train.py` |
+
+The seven importances describe the fitted model globally and do not explain causality for a farm. The model uses nine training rows from the twelve-row example; no field accuracy is claimed.
+
+## Deployment and verification
+
+A stable public application is pending Streamlit Community Cloud account access. Deploy `app.py` with Python 3.12 and the pinned `requirements.txt`, from the reviewed branch revision. No secrets are required. The service may sleep; retain this screenshot and retry after waking it. Community Cloud eligibility and account usage must be confirmed before release. Roll back by selecting the previous known-good commit in the host and reverting only this PR if required.
+
+Verification: five unittest cases pass locally, including two fixed rows against the saved model, invalid inputs, session comparison, independent sessions, save and reset. Desktop (1440) and emulated phone (390) screenshots capture real inference. No physical phone was available.
+
 ## Run locally
 
 ```sh
@@ -29,4 +59,4 @@ The feature importance display uses the same seven columns as training and infer
 
 ## Scope limits
 
-The earlier password form only checked non-empty fields; it was not authentication and has been removed. There is no server account, access control or database persistence implied. Static manifest/icon files alone do not make a Streamlit deployment an offline PWA; the misleading injected manifest was removed. Deployment and real account integration are outside this checkpoint.
+The earlier password form only checked non-empty fields; it was not authentication and has been removed. There is no server account, access control or database persistence implied. Static manifest/icon files alone do not make a Streamlit deployment an offline PWA; the misleading injected manifest was removed. The demo deliberately does not introduce real accounts or persistence.
