@@ -6,6 +6,8 @@ A Streamlit educational prototype with a random forest trained on the 12 rows in
 
 **Try it:** predict the first CSV row, change rainfall and predict again. The last two results are compared within your session. Reset clears results and saved entries. Nitrogen units are unverified in the source CSV.
 
+[Launch the inference lab](https://odisha-rice-predictor-i3mgr7kaaayr3nnzuspzks.streamlit.app/) · [How it works](#how-it-works)
+
 ## How it works
 
 ```mermaid
@@ -28,7 +30,7 @@ The seven importances describe the fitted model globally and do not explain caus
 
 ## Deployment and verification
 
-A stable public application is pending Streamlit Community Cloud account access. Deploy `app.py` with Python 3.12 and the pinned `requirements.txt`, from the reviewed branch revision. No secrets are required. The service may sleep; retain this screenshot and retry after waking it. Community Cloud eligibility and account usage must be confirmed before release. Roll back by selecting the previous known-good commit in the host and reverting only this PR if required.
+The public application is hosted on [Streamlit Community Cloud](https://odisha-rice-predictor-i3mgr7kaaayr3nnzuspzks.streamlit.app/). The provider tracks main/app.py, and the technical panel exposes its checked-out source revision. Deploy `app.py` with Python 3.12 and the pinned `requirements.txt`, from the reviewed branch revision. No secrets are required. The service may sleep; retain this screenshot and retry after waking it. Community Cloud account inventory and the running inference lab were verified on 2026-12-20; use the free public Community Cloud app without paid services. Roll back by selecting the previous known-good commit in the host and reverting only this PR if required.
 
 Verification: five unittest cases pass locally, including two fixed rows against the saved model, invalid inputs, session comparison, independent sessions, save and reset. Desktop (1440) and emulated phone (390) screenshots capture real inference. No physical phone was available.
 
