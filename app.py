@@ -1,3 +1,4 @@
+import subprocess
 """Rice inference lab. Every result comes from the committed fitted model."""
 from pathlib import Path
 import altair as alt
@@ -69,6 +70,12 @@ with right:
         y=alt.Y('Feature:N', sort=FEATURES), x='Importance:Q', tooltip=['Feature', 'Importance']), width='stretch')
     st.caption('Global fitted-model importance; not a causal explanation of this prediction.')
 with st.expander('How it works · source, decisions and limits'):
+    try:
+        revision = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
+        if revision.returncode == 0:
+            st.caption('Source revision: ' + revision.stdout.strip())
+    except OSError:
+        st.caption('Source revision is unavailable in this runtime.')
     st.write('Training: 12 CSV rows → district/season label encoders → seven ordered features → 200-tree random forest. Runtime: validated inputs → saved encoders → saved model → yield. Training is explicit and never runs on page load.')
     st.write('The fit uses a deterministic 75% split. Year and district encoding do not establish future or geographic generalization. Nitrogen units are not documented in the CSV. Yield units follow its yield_t_ha column.')
     st.markdown('[Inference contract](https://github.com/sphoorthi340-bit/odisha-rice-predictor/blob/main/inference.py) · [Training](https://github.com/sphoorthi340-bit/odisha-rice-predictor/blob/main/train.py) · [Tests](https://github.com/sphoorthi340-bit/odisha-rice-predictor/tree/main/tests)')
