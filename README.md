@@ -1,5 +1,10 @@
 # Odisha rice yield demonstration
 
+[Launch the rice inference lab](https://odisha-rice-predictor-i3mgr7kaaayr3nnzuspzks.streamlit.app/) · [Engineering case study](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/projects/rice/) · [All eight demos](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/#projects)
+
+Free hosting may sleep. Open deliberately and allow time to wake; the captured model result below and the case study are available immediately.
+
+
 A Streamlit educational prototype with a random forest trained on the 12 rows in `odisha_rice.csv`. The model supports **rice**, three dataset districts and the dataset's Kharif season. It does not model maize or wheat. Dataset provenance and representative field validation have not been established; predictions and threshold messages are not agronomic advice.
 
 ![Real model result at desktop width](assets/rice-1440.png)
